@@ -61,8 +61,16 @@ main { max-width: 1112px; margin: auto; padding: 0 28px; }
 .eyebrow { font-size: .75rem; font-weight: 550; letter-spacing: 1.2px; color: var(--subtle); }
 h1 { font-size: clamp(2.2rem,4vw,3.25rem); font-weight: 500; line-height: 1.13; letter-spacing: -2px; margin: 12px 0; }
 .gradient-text { background: var(--gradient); background-clip: text; -webkit-background-clip: text; color: transparent; }
+.heading-mark { flex:none; width:clamp(3rem,6vw,4.5rem); height:auto; object-fit:contain; user-select:none; }
+@media (prefers-reduced-motion:no-preference) {
+  .heading-mark {
+    transform:perspective(260px) translate(calc(var(--follow-x,0px) * .18),calc(var(--follow-y,0px) * .18))
+      rotateY(var(--yaw,0deg)) rotateX(var(--pitch,0deg));
+    transition:transform 160ms ease-out;
+  }
+  @media (hover:none) { .heading-mark:active { transform:perspective(260px) rotateY(-18deg) scale(.95); } }
+}
 .page-heading p { font-size: 1rem; color: var(--muted); margin: 0; line-height: 1.5; }
-.heading-orbit { display: grid; place-items: center; width: 62px; height: 62px; border: 1px solid var(--line); border-radius: 21px; background: linear-gradient(140deg,#35233f,#38262b); color: var(--accent); transform: rotate(8deg); flex-shrink: 0; }
 .composer { display: flex; align-items: center; gap: 13px; width: 100%; padding: 15px 17px; background: var(--surface); border: 1px solid var(--line); border-radius: 15px; text-align: left; margin-bottom: 32px; box-shadow: 0 3px 12px #0001; }
 .composer:hover { border-color: #766080; box-shadow: 0 4px 16px #0003; }
 .composer>span:nth-child(2) { flex: 1; font-size: .875rem; color: var(--muted); }
@@ -198,7 +206,6 @@ h1 { font-size: clamp(2.2rem,4vw,3.25rem); font-weight: 500; line-height: 1.13; 
   .desktop-nav button { padding: 10px; }
   .content-grid { gap: 30px; grid-template-columns: minmax(0,1fr) 255px; }
   h1 { font-size: 2.65rem; }
-  .heading-orbit { width: 48px; height: 48px; }
 }
 @media (max-width: 820px) {
   .desktop-nav button svg { display: none; }
@@ -224,8 +231,6 @@ h1 { font-size: clamp(2.2rem,4vw,3.25rem); font-weight: 500; line-height: 1.13; 
   .eyebrow { font-size: .75rem; letter-spacing: .7px; }
   .page-heading { gap: 10px; margin-bottom: 25px; }
   .page-heading p { font-size: .875rem; max-width: 260px; }
-  .heading-orbit { width: 43px; height: 43px; border-radius: 15px; }
-  .heading-orbit svg { width: 22px; }
   .composer { padding: 12px; gap: 10px; margin-bottom: 27px; }
   .composer>span:nth-child(2) { font-size: .875rem; line-height: 1.5; }
   .composer>.avatar { width: 34px; height: 34px; }
@@ -278,7 +283,6 @@ input::placeholder, textarea::placeholder { color: var(--subtle); opacity: 1; }
   box-shadow: inset 0 1px 0 #ffffff0b, 0 5px 20px #0002;
 }
 .primary { box-shadow: inset 0 1px 0 #fff9, 0 3px 12px #0004; }
-.heading-orbit { background: linear-gradient(145deg,#2d344c,#272638); box-shadow: inset 0 1px 0 #b8d9ff30; }
 .welcome-card { background: radial-gradient(ellipse at 15% 0%,#9250df42,transparent 48%),radial-gradient(ellipse at 95% 0%,#ffa27730,transparent 45%),var(--surface); }
 
 /* Separate homepage, using the same type scale and controls as the app. */
@@ -468,7 +472,7 @@ input::placeholder, textarea::placeholder { color: var(--subtle); opacity: 1; }
 
 
 /* Narrow reflective edges echo the logo while leaving the control faces dark. */
-.composer-camera, .heading-orbit, .how-step > span {
+.composer-camera, .how-step > span {
   border: 1px solid transparent;
   background: linear-gradient(150deg, #303041, #1d1d28 75%) padding-box,
     var(--indigo-chrome) border-box;

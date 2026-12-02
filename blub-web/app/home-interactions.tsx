@@ -4,7 +4,7 @@ import { useEffect, useRef, useState, type CSSProperties, type MouseEvent, type 
 
 import { createPortal } from "react-dom";
 
-export function ReactiveLogoPreview({ children }: { children: ReactNode }) {
+export function ReactiveLogoPreview({ children, className = "hero-visual" }: { children: ReactNode; className?: string }) {
   function move(event: PointerEvent<HTMLDivElement>) {
     if (event.pointerType !== "mouse" || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
     const surface = event.currentTarget;
@@ -24,7 +24,7 @@ export function ReactiveLogoPreview({ children }: { children: ReactNode }) {
     event.currentTarget.style.removeProperty("--yaw");
   }
 
-  return <div className="hero-visual" onPointerMove={move} onPointerLeave={reset} onPointerCancel={reset}>{children}</div>;
+  return <div className={className} onPointerMove={move} onPointerLeave={reset} onPointerCancel={reset}>{children}</div>;
 }
 
 const reactions = [
