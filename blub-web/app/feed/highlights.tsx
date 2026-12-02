@@ -1,5 +1,19 @@
 "use client";
-import {useEffect,useRef,useState} from "react";
+import {useEffect,useId,useRef,useState} from "react";
+
+import {Aperture, Image as PhotoIcon, Send, Award} from "lucide-react";
+
+function PromptMark({slot}:{slot:string}){
+  const gradient=useId();
+  const Icon=slot==="risk"?Send:slot==="proud"?Award:Aperture;
+  return <Icon className="prompt-mark" aria-hidden="true" size={32} strokeWidth={2.4} stroke={`url(#${gradient})`}>
+    <defs><linearGradient id={gradient} x2="0.35" y2="1">
+      <stop stopColor="#fff6e9"/><stop offset=".32" stopColor="#cec4ed"/>
+      <stop offset=".49" stopColor="#71648e"/><stop offset=".59" stopColor="#f9ebff"/>
+      <stop offset=".84" stopColor="#aea4c4"/><stop offset="1" stopColor="#ecb8a4"/>
+    </linearGradient></defs>
+  </Icon>;
+}
 
 type Slot={id:string;prompt:string;photo:string|null};
 export function Highlights({owner,editable}:{owner:string;editable:boolean}) {
@@ -37,10 +51,11 @@ export function Highlights({owner,editable}:{owner:string;editable:boolean}) {
     </button>}
     {editable&&answers.length>0&&<button type="button" className="text-button" aria-expanded={editing} onClick={()=>setEditing(!editing)}>{editing?"Done editing":"Edit highlights"}</button>}
     {playing&&answers.length>0&&<Reel answers={answers} close={()=>setPlaying(false)}/>}
-    {editable&&(editing||!answers.length)&&<div className="highlight-cards">{slots.map(slot=><article key={slot.id}>
+    {editable&&(editing||!answers.length)&&<div className="highlight-cards">{slots.map(slot=><article key={slot.id} className={slot.photo?"answered":"unanswered"}>
+      {!slot.photo&&<PromptMark slot={slot.id}/>}
       <h3>{slot.prompt}</h3>
       {slot.photo&&<img loading="lazy" src={"/api/blub?action=highlightPhoto&id="+slot.photo} alt={"Photo answer to “"+slot.prompt+"”"}/>}
-      {editable&&<div><label className="highlight-picker">{slot.photo?"Change photo":"Add photo"}
+      {editable&&<div><label className="highlight-picker"><PhotoIcon aria-hidden="true" size={16}/>{slot.photo?"Change photo":"Choose a photo"}
         <input type="file" accept="image/jpeg,image/png,image/webp" disabled={busy} aria-label={"Choose a photo for "+slot.prompt}
           onChange={e=>{const file=e.target.files?.[0];e.target.value="";if(file)void save(slot,file)}}/>
       </label>{slot.photo&&<button className="text-button" disabled={busy} onClick={()=>save(slot)}>Remove</button>}</div>}

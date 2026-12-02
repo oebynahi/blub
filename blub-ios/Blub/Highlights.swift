@@ -36,25 +36,38 @@ struct HighlightsView: View {
                 if editable { Button(manage ? "Done editing" : "Edit highlights") { manage.toggle() } }
             }
             if editable && (manage || answers.isEmpty) {
-            ForEach(slots) { slot in
-                VStack(alignment: .leading, spacing: 10) {
-                    Text(slot.prompt).font(.headline)
-                    if let photo = slot.photo {
-                        PrivatePhoto(id: photo, service: model.service, highlight: true)
-                            .frame(maxWidth: .infinity, maxHeight: 320)
-                            .accessibilityLabel("Photo answer to " + slot.prompt)
-                    }
-                    if editable {
-                        HStack {
-                            Button(slot.photo == nil ? "Add photo" : "Change photo") { editing = slot }
-                            if slot.photo != nil {
-                                Spacer()
-                                Button("Remove", role: .destructive) { removing = slot }
+                ScrollView(.horizontal) {
+                    HStack(alignment: .top, spacing: 12) {
+                        ForEach(slots) { slot in
+                            VStack(alignment: .leading, spacing: 14) {
+                                if let photo = slot.photo {
+                                    PrivatePhoto(id: photo, service: model.service, highlight: true)
+                                        .frame(maxWidth: .infinity, maxHeight: 160)
+                                        .accessibilityLabel("Photo answer to " + slot.prompt)
+                                    Text(slot.prompt).font(.title3.weight(.semibold))
+                                    HStack {
+                                        Button("Change photo") { editing = slot }
+                                        Spacer()
+                                        Button("Remove", role: .destructive) { removing = slot }
+                                    }.font(.subheadline)
+                                } else {
+                                    Button { editing = slot } label: {
+                                        VStack(alignment: .leading, spacing: 14) {
+                                            Image(systemName: slot.id == "risk" ? "paperplane.fill" : slot.id == "proud" ? "rosette" : "camera.aperture")
+                                                .font(.system(size: 28, weight: .semibold))
+                                                .foregroundStyle(LinearGradient(colors: [.white, .purple.opacity(0.65), .white, .orange.opacity(0.65)], startPoint: .top, endPoint: .bottomTrailing))
+                                                .accessibilityHidden(true)
+                                            Text(slot.prompt).font(.title3.weight(.semibold))
+                                            Label("Choose a photo", systemImage: "photo").font(.subheadline).foregroundStyle(.secondary)
+                                        }.frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle())
+                                    }.buttonStyle(.plain)
+                                }
                             }
-                        }.font(.subheadline)
-                    }
-                }.frame(maxWidth: .infinity, alignment: .leading).padding().chromeCard()
-            }
+                            .padding(18).containerRelativeFrame(.horizontal) { width, _ in min(320, width * 0.84) }
+                            .chromeCard(radius: 18, lineWidth: 0.65)
+                        }
+                    }.scrollTargetLayout()
+                }.scrollTargetBehavior(.viewAligned).scrollIndicators(.hidden)
             }
             if let error { Text(error); Button("Retry") { Task { await load() } } }
         }.task(id: owner) { await load() }
