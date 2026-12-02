@@ -61,14 +61,11 @@ main { max-width: 1112px; margin: auto; padding: 0 28px; }
 .eyebrow { font-size: .75rem; font-weight: 550; letter-spacing: 1.2px; color: var(--subtle); }
 h1 { font-size: clamp(2.2rem,4vw,3.25rem); font-weight: 500; line-height: 1.13; letter-spacing: -2px; margin: 12px 0; }
 .gradient-text { background: var(--gradient); background-clip: text; -webkit-background-clip: text; color: transparent; }
-.heading-mark { flex:none; width:clamp(3rem,6vw,4.5rem); height:auto; object-fit:contain; user-select:none; }
-@media (prefers-reduced-motion:no-preference) {
-  .heading-mark {
-    transform:perspective(260px) translate(calc(var(--follow-x,0px) * .18),calc(var(--follow-y,0px) * .18))
-      rotateY(var(--yaw,0deg)) rotateX(var(--pitch,0deg));
-    transition:transform 160ms ease-out;
-  }
-  @media (hover:none) { .heading-mark:active { transform:perspective(260px) rotateY(-18deg) scale(.95); } }
+.heading-mark { flex:none; width:clamp(2.6rem,5vw,3.75rem); }
+.heading-mark img { display:block; width:100%; height:auto; pointer-events:none; user-select:none; }
+@media (hover:hover) and (prefers-reduced-motion:no-preference) {
+  .heading-mark img { animation:spin 3s linear infinite paused; }
+  .heading-mark:hover img { animation-play-state:running; }
 }
 .page-heading p { font-size: 1rem; color: var(--muted); margin: 0; line-height: 1.5; }
 .composer { display: flex; align-items: center; gap: 13px; width: 100%; padding: 15px 17px; background: var(--surface); border: 1px solid var(--line); border-radius: 15px; text-align: left; margin-bottom: 32px; box-shadow: 0 3px 12px #0001; }
