@@ -14,8 +14,6 @@ struct BlubPost: Decodable, Identifiable, Hashable {
 
 struct FeedResponse: Decodable {
     struct Profile: Decodable, Identifiable { let id, name, handle, bio: String; let avatar: String? }
-    struct Pending: Decodable, Identifiable { let id, kind, caption: String; let slot: String? }
-    var pending: [Pending]? = nil
     struct Blocked: Decodable, Identifiable { let id, handle: String }
     var blocked: [Blocked]? = nil
     let friends: [Friendship]?

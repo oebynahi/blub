@@ -32,7 +32,6 @@ struct Editor: View {
                 if let image, let preview = UIImage(data: image) {
                     Image(uiImage: preview).resizable().scaledToFit().frame(maxHeight: 220)
                 }
-                Text("A Blub reviewer checks new photos before they appear.").font(.footnote).foregroundStyle(.secondary)
                 PhotosPicker(selection: $selection, matching: .images) {
                     Label(isProfile ? "Choose profile picture" : "Choose photo", systemImage: "photo")
                 }

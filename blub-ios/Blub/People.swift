@@ -107,16 +107,6 @@ struct ProfileScreen: View {
                     Spacer()
                     if !visiting { Button("Edit") { edit = true } }
                 }.padding().chromeCard()
-                if !visiting {
-                    ForEach(model.data?.pending ?? []) { photo in
-                        HStack { Text("Pending review · " + (photo.caption.isEmpty ? (photo.slot ?? photo.kind) : photo.caption))
-                            Spacer(); Button("Withdraw") { Task {
-                                do { try await model.service.write(["action":"cancelPhoto","id":photo.id]); await model.load() }
-                                catch { self.error = error.localizedDescription }
-                            } }
-                        }
-                    }
-                }
                 if !canView { Text("Photos are shared with friends.").foregroundStyle(.secondary) } else {
                     HighlightsView(model: model, owner: me.id, editable: !visiting)
                     Text(visiting ? "Photos" : "Your photos").font(.headline)

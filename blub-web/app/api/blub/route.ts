@@ -1,7 +1,7 @@
 import { env } from "cloudflare:workers";
 import { getChatGPTUser } from "../../chatgpt-auth";
 import { eventWrites, inbox, setDigest } from "../../../lib/activity";
-import { reviewer, queuePhoto, decidePhoto, deleteProfile } from "../../../lib/moderation";
+import { reviewer, deleteProfile } from "../../../lib/moderation";
 import { cleanPhoto } from "../../../lib/photo";
 import { limitedBody, RequestProblem, checkHourlyLimit } from "../../../lib/request-limits";
 export const dynamic="force-dynamic";
@@ -19,15 +19,14 @@ const visible=`(p.author=? OR p.author IN (SELECT CASE WHEN sender=? THEN recipi
 export async function GET(req:Request){try{
  const {u,me}=await profile();if(!u)return json({authenticated:false});
  const url=new URL(req.url);const action=url.searchParams.get("action");
- if(action==="review" || action==="reviewPhoto" || action==="reportedPhoto"){
+ if(action==="review" || action==="reportedPhoto"){
    if(!reviewer(env,u.userId))return json({error:"Unavailable"},403);
    if(action==="review"){
-     const photos=await db().prepare("SELECT p.id,p.kind,p.caption,p.slot,u.handle FROM review_photos p JOIN users u ON p.owner=u.id ORDER BY p.created,p.id LIMIT 30").all();
      const reports=await db().prepare("SELECT r.*,u.handle FROM reports r JOIN users u ON u.id=r.member ORDER BY r.created LIMIT 30").all();
      const reported=await db().prepare("SELECT p.id,p.caption,u.handle FROM posts p JOIN users u ON u.id=p.author JOIN post_reports r ON r.post=p.id GROUP BY p.id ORDER BY min(r.created) LIMIT 30").all();
-     return json({photos:photos.results,reports:reports.results,reported:reported.results});
+     return json({reports:reports.results,reported:reported.results});
    }
-   const row=await db().prepare(action==="reportedPhoto"?"SELECT photo AS object FROM posts WHERE id=?1 AND EXISTS(SELECT 1 FROM post_reports WHERE post=?1)":"SELECT object FROM review_photos WHERE id=?").bind(url.searchParams.get("id")).first<{object:string}>();
+   const row=await db().prepare("SELECT photo AS object FROM posts WHERE id=?1 AND EXISTS(SELECT 1 FROM post_reports WHERE post=?1)").bind(url.searchParams.get("id")).first<{object:string}>();
    const image=row && await env.BUCKET!.get(row.object);
    if(!image)return json({error:"Photo unavailable"},404);
    return new Response(image.body,{headers:{"Content-Type":image.httpMetadata?.contentType??"image/jpeg","Cache-Control":"private, no-store","X-Content-Type-Options":"nosniff"}});
@@ -119,9 +118,8 @@ export async function GET(req:Request){try{
  const friends=await db().prepare("SELECT f.*,u.name,u.handle,u.bio,u.avatar FROM friendships f JOIN users u ON u.id=CASE WHEN f.sender=? THEN f.recipient ELSE f.sender END WHERE f.sender=? OR f.recipient=? ORDER BY f.created_at DESC").bind(u.userId,u.userId,u.userId).all();
  const posts=feed.results.map(({previews_json,...post})=>({...post,preview_comments:JSON.parse(String(previews_json)).reverse()}));
  const unread=!!await db().prepare("SELECT 1 FROM activity WHERE recipient=? AND hidden=0 AND seen=0 LIMIT 1").bind(u.userId).first();
- const pending=await db().prepare("SELECT id,kind,slot,caption FROM review_photos WHERE owner=? ORDER BY created LIMIT 100").bind(u.userId).all();
  const blocked=await db().prepare("SELECT u.id,u.handle FROM member_blocks b JOIN users u ON b.target=u.id WHERE b.owner=? ORDER BY u.handle").bind(u.userId).all();
- return json({authenticated:true,me,posts,pending:pending.results,blocked:blocked.results,friends:friends.results,unread});
+ return json({authenticated:true,me,posts,blocked:blocked.results,friends:friends.results,unread});
  }catch(e){if(e instanceof RequestProblem)return json({error:e.message},e.status);console.error(e);return json({error:"Couldn't load Blub. Please try again."},500)}}
 export async function POST(req:Request){try{
  const origin=req.headers.get("origin");if(origin&&origin!==new URL(req.url).origin)return json({error:"Request not allowed"},403);
@@ -145,14 +143,20 @@ export async function POST(req:Request){try{
  const photo=form.get("photo");const caption=String(form.get("caption")||"").trim();
  if(!(photo instanceof File)||!photo.size||photo.size>8*1024*1024||caption.length>1500)return json({error:"Add a photo up to 8 MB and a caption up to 1,500 characters"},400);
  const {bytes:b,mime}=cleanPhoto(new Uint8Array(await photo.arrayBuffer()));
+ const id=crypto.randomUUID();
+ let key:string, write:D1PreparedStatement;
  if(form.get("action")==="highlight"){
    const slot=String(form.get("slot"));
    if(!prompts.some(p=>p.id===slot))return json({error:"Unknown prompt"},400);
-   await queuePhoto(env,u.userId,"highlight",slot,"",b,mime);
+   key="highlights/"+id;
+   write=db().prepare("INSERT INTO highlights(id,author,slot) VALUES(?,?,?) ON CONFLICT(author,slot) DO UPDATE SET id=excluded.id").bind(id,u.userId,slot);
  }else{
-   await queuePhoto(env,u.userId,"post",null,caption,b,mime);
+   key="photos/"+u.userId+"/"+id;
+   write=db().prepare("INSERT INTO posts(id,author,caption,photo,created_at) VALUES(?,?,?,?,?)").bind(id,u.userId,caption,key,Date.now());
  }
- return json({ok:true,pending:true});
+ await env.BUCKET!.put(key,b,{httpMetadata:{contentType:mime}});
+ try{await write.run();}catch(e){await env.BUCKET!.delete(key);throw e;}
+ return json({ok:true});
  }
  const data=(form ? Object.fromEntries(form) : fields) as Record<string,string>;
  if(data.action==="profile"){
@@ -164,8 +168,11 @@ export async function POST(req:Request){try{
  if(avatar instanceof File && avatar.size){
    if(avatar.size>1024*1024)return json({error:"Choose a profile picture under 1 MB"},400);
    const {bytes,mime}=cleanPhoto(new Uint8Array(await avatar.arrayBuffer()));
-   await queuePhoto(env,u.userId,"avatar","avatar","",bytes,mime,save);
-   return json({ok:true,pending:true});
+   const version=crypto.randomUUID(),key="avatars/"+version;
+   await env.BUCKET!.put(key,bytes,{httpMetadata:{contentType:mime}});
+   try{await db().batch([save,db().prepare("UPDATE users SET avatar=? WHERE id=?").bind(version,u.userId)]);}
+   catch(e){await env.BUCKET!.delete(key);throw e;}
+   return json({ok:true});
  }
  await save.run();return json({ok:true});
  }
@@ -184,21 +191,9 @@ export async function POST(req:Request){try{
    else return json({error:"Invalid decision"},400);
    return json({ok:true});
  }
- if(data.action==="reviewDecision" || data.action==="resolveReport"){
+ if(data.action==="resolveReport"){
    if(!reviewer(env,u.userId))return json({error:"Unavailable"},403);
-   if(data.action==="reviewDecision"){
-     if(!["approve","reject"].includes(data.decision))return json({error:"Invalid decision"},400);
-     await decidePhoto(db(),data.id,data.decision==="approve");
-   }else{
-     await db().prepare("DELETE FROM reports WHERE reporter=? AND member=? AND created=?").bind(data.reporter,data.member,data.created).run();
-   }
-   return json({ok:true});
- }
- if(data.action==="cancelPhoto"){
-   await db().batch([
-     db().prepare("INSERT OR IGNORE INTO media_cleanup SELECT object FROM review_photos WHERE id=? AND owner=?").bind(data.id,u.userId),
-     db().prepare("DELETE FROM review_photos WHERE id=? AND owner=?").bind(data.id,u.userId)
-   ]);
+   await db().prepare("DELETE FROM reports WHERE reporter=? AND member=? AND created=?").bind(data.reporter,data.member,data.created).run();
    return json({ok:true});
  }
  if(data.action==="deleteAccount"){

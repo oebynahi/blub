@@ -61,7 +61,6 @@ export function Highlights({owner,editable}:{owner:string;editable:boolean}) {
           onChange={e=>{const file=e.target.files?.[0];e.target.value="";if(file)void save(slot,file)}}/>
       </label>{slot.photo&&<button className="text-button" disabled={busy} onClick={()=>save(slot)}>Remove</button>}</div>}
     </article>)}</div>}</section>}
-    {editable&&<small>A Blub reviewer checks new photos before they appear.</small>}
     {busy&&<p role="status">Saving answer…</p>}
     {error&&<p role="alert">{error} <button onClick={()=>load().then(()=>setError("")).catch(e=>setError(e.message))}>Refresh</button></p>}
   </>;

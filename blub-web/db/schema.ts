@@ -72,16 +72,6 @@ export const memberBlocks = sqliteTable("member_blocks", {
   target: text("target").notNull().references(() => users.id, {onDelete:"cascade"}),
 }, t => [primaryKey({columns: [t.owner, t.target]}), index("blocks_target").on(t.target,t.owner)]);
 
-export const reviewPhotos = sqliteTable("review_photos", {
-  id: text("id").primaryKey(),
-  owner: text("owner").notNull().references(() => users.id, {onDelete:"cascade"}),
-  kind: text("kind").notNull(),
-  slot: text("slot"),
-  caption: text("caption").notNull(),
-  object: text("object").notNull(),
-  created: integer("created").notNull(),
-}, t => [uniqueIndex("review_slot").on(t.owner,t.slot), index("review_created").on(t.created)]);
-
 export const mediaCleanup = sqliteTable("media_cleanup", { object: text("object").primaryKey() });
 
 export const postReports = sqliteTable("post_reports", {

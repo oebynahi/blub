@@ -13,9 +13,9 @@ Reviewed the working tree based on `30732ad`, including the web API and client, 
 
 ## Remediation in the working tree
 
-The shared API now requires a reviewer decision before publishing new images, enforces actual request-byte limits and account quotas, strips optional image metadata and bounds still-image dimensions. Members can withdraw pending uploads, report a profile with details, block or unblock, and delete their Blub data. R2 deletion work for removed or replaced published images is persisted in D1. The web and iOS profile editors describe member discoverability. The original findings above describe the audited baseline.
+The shared API now publishes new images immediately, enforces actual request-byte limits and account quotas, strips optional image metadata and bounds still-image dimensions. Members can report a profile with details, block or unblock, and delete their Blub data. R2 deletion work for removed or replaced published images is persisted in D1. The web and iOS profile editors describe member discoverability. The original findings above describe the audited baseline.
 
-Before deploying, apply migrations 0006 through 0008 through the hosted workflow, configure trusted reviewer IDs, test review access, verify cleanup scheduling, publish a monitored support contact and privacy policy, and verify gateway identity and bucket privacy. Existing images retain their original bytes. Account deletion cannot recall previously downloaded files or override the host’s backup retention policy.
+Before deploying, apply migrations 0006 through 0009 through the hosted workflow, configure trusted reviewer IDs, test review access, verify cleanup scheduling, publish a monitored support contact and privacy policy, and verify gateway identity and bucket privacy. Existing images retain their original bytes. Account deletion cannot recall previously downloaded files or override the host’s backup retention policy.
 
 The updated lockfile installs cleanly with npm ci. The final lockfile advisory check reported zero known findings across all severities. A weekly GitHub Actions check also runs on pull requests that change the lockfile.
 
@@ -26,9 +26,5 @@ The updated lockfile installs cleanly with npm ci. The final lockfile advisory c
 - A pattern scan of 285 blobs across locally available Git history found no matches for the selected private-key, AWS key ID, GitHub, Stripe and Resend token formats. This check cannot establish the status of untracked credentials, hosting secrets or previously deployed environments.
 - The iOS client uses a fixed HTTPS origin, an ephemeral API session and WebKit sign-out cleanup. Verify account switching, device deregistration, production push, and session persistence on a physical phone before release.
 - Before expanding the pilot, restore a disposable backup and verify a photo and its access rules together. Current-user media and credentials were never sent to a moderation service during this review.
-
-## Moderation for the pilot
-
-Use a single decision in the shared backend for every image. Record a pending upload separately from published media. Publish only approved normalized bytes, reject clear violations, and leave ambiguous or failed checks pending. Restrict review access, define a short retention period for rejected media and provide a way to appeal. For a small invite list, start with manual approval if someone can check the queue promptly. Before adding an external classifier, tell members who processes their private photos and why. Also accept reports on text, provide a durable block and assign a person to handle reports.
 
 References include [Apple's rules for user-generated content](https://developer.apple.com/app-store/review/guidelines/#user-generated-content), [account deletion guidance](https://developer.apple.com/help/app-review/guideline-reference/5-1-1-account-deletion) and [an example image moderation API](https://docs.aws.amazon.com/rekognition/latest/APIReference/API_DetectModerationLabels.html).
