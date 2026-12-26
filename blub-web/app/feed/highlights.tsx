@@ -1,6 +1,7 @@
 "use client";
 import {useEffect,useId,useRef,useState} from "react";
 
+import {preparePhoto} from "./avatar";
 import {Aperture, Image as PhotoIcon, Send, Award} from "lucide-react";
 
 function PromptMark({slot}:{slot:string}){
@@ -37,7 +38,7 @@ export function Highlights({owner,editable}:{owner:string;editable:boolean}) {
     try {
       if(file && file.size>8*1024*1024)throw Error("Choose a photo up to 8 MB.");
       const form=new FormData();
-      if(file){form.set("action","highlight");form.set("slot",slot.id);form.set("photo",file);}
+      if(file){form.set("action","highlight");form.set("slot",slot.id);form.set("photo",await preparePhoto(file),"photo.jpg");}
       const response=await fetch("/api/blub",file?{method:"POST",body:form}:{
         method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({action:"removeHighlight",id:slot.photo})
       });
@@ -60,6 +61,7 @@ export function Highlights({owner,editable}:{owner:string;editable:boolean}) {
           onChange={e=>{const file=e.target.files?.[0];e.target.value="";if(file)void save(slot,file)}}/>
       </label>{slot.photo&&<button className="text-button" disabled={busy} onClick={()=>save(slot)}>Remove</button>}</div>}
     </article>)}</div>}</section>}
+    {editable&&<small>A Blub reviewer checks new photos before they appear.</small>}
     {busy&&<p role="status">Saving answer…</p>}
     {error&&<p role="alert">{error} <button onClick={()=>load().then(()=>setError("")).catch(e=>setError(e.message))}>Refresh</button></p>}
   </>;

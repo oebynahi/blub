@@ -52,3 +52,40 @@ export const highlights = sqliteTable("highlights", {
   author: text("author").notNull().references(()=>users.id, {onDelete:"cascade"}),
   slot: text("slot").notNull(),
 }, t=>[uniqueIndex("highlight_slot").on(t.author,t.slot)]);
+
+export const requestLimits = sqliteTable("request_limits", {
+  owner: text("owner").notNull(),
+  kind: text("kind").notNull(),
+  window: integer("window").notNull(),
+  used: integer("used").notNull(),
+}, t => [primaryKey({columns: [t.owner, t.kind]})]);
+
+export const reports = sqliteTable("reports", {
+  reporter: text("reporter").notNull().references(() => users.id),
+  member: text("member").notNull().references(() => users.id),
+  details: text("details").notNull(),
+  created: integer("created").notNull(),
+}, t => [primaryKey({columns: [t.reporter, t.member]})]);
+
+export const memberBlocks = sqliteTable("member_blocks", {
+  owner: text("owner").notNull().references(() => users.id, {onDelete:"cascade"}),
+  target: text("target").notNull().references(() => users.id, {onDelete:"cascade"}),
+}, t => [primaryKey({columns: [t.owner, t.target]}), index("blocks_target").on(t.target,t.owner)]);
+
+export const reviewPhotos = sqliteTable("review_photos", {
+  id: text("id").primaryKey(),
+  owner: text("owner").notNull().references(() => users.id, {onDelete:"cascade"}),
+  kind: text("kind").notNull(),
+  slot: text("slot"),
+  caption: text("caption").notNull(),
+  object: text("object").notNull(),
+  created: integer("created").notNull(),
+}, t => [uniqueIndex("review_slot").on(t.owner,t.slot), index("review_created").on(t.created)]);
+
+export const mediaCleanup = sqliteTable("media_cleanup", { object: text("object").primaryKey() });
+
+export const postReports = sqliteTable("post_reports", {
+  reporter:text("reporter").notNull().references(()=>users.id,{onDelete:"cascade"}),
+  post:text("post").notNull().references(()=>posts.id,{onDelete:"cascade"}),
+  created:integer("created").notNull(),
+}, t=>[primaryKey({columns:[t.reporter,t.post]}),index("reported_post").on(t.post)]);

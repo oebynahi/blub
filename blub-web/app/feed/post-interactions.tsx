@@ -20,6 +20,7 @@ type Props = {
 
 export function PostInteractions({ post, busy, act, onPhotoSettled, onDelete, me, initialThread }: Props) {
   preload("/chrome-heart.png", { as: "image" });
+  const [reported,setReported]=useState(false);
   const [pulse, setPulse] = useState(0);
   const [open, setOpen] = useState(Boolean(initialThread));
   useEffect(()=>{if(initialThread)void readComments();},[initialThread]);
@@ -89,6 +90,9 @@ export function PostInteractions({ post, busy, act, onPhotoSettled, onDelete, me
         if (!open) void readComments();
       }}><MessageCircle size={18}/> {post.comment_count}</button>
     </div>
+      {me&&me!==post.author&&<button type="button" className="text-button" disabled={locked||reported} onClick={async()=>{
+        if(window.confirm("Send this photo and caption to a Blub reviewer?") && await act({action:"reportPost",id:post.id}))setReported(true);
+      }}>{reported?"Reported":"Report"}</button>}
       {onDelete && <button type="button" className="icon-button" aria-label="Delete post" onClick={onDelete} disabled={busy}><Trash2 size={16}/></button>}
     </div>
     {post.caption && <p className="caption">{post.caption}</p>}

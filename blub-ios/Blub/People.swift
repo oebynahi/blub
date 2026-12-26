@@ -20,7 +20,7 @@ struct FriendsScreen: View {
                     Button("Find") { Task { await search() } }.disabled(query.count < 2)
                 }
                 if searched && results.isEmpty { Text("No matching handles.").foregroundStyle(.secondary) }
-                ForEach(results) { person in
+                ForEach(results.filter { person in !(model.data?.blocked ?? []).contains { $0.id == person.id } }) { person in
                     HStack {
                         AvatarView(id: person.id, name: person.name, version: person.avatar, service: model.service)
                         MemberHandle(handle: person.handle, model: model); Spacer()
@@ -34,6 +34,15 @@ struct FriendsScreen: View {
             Section("Friends") {
                 if !friends.contains(where: { $0.status == "accepted" }) { Text("No friends added yet.").foregroundStyle(.secondary) }
                 ForEach(friends.filter { $0.status == "accepted" }) { row in personRow(row) }
+            }
+            if let blocked = model.data?.blocked, !blocked.isEmpty {
+                Section("Blocked") {
+                    ForEach(blocked) { person in
+                        HStack { Text("@" + person.handle); Spacer()
+                            Button("Unblock") { Task { await update(["action":"unblock","user":person.id]) } }
+                        }
+                    }
+                }
             }
             if let error { Text(error).foregroundStyle(.pink) }
         }.disabled(busy).navigationTitle("Friends").refreshable { await model.load() }
@@ -81,6 +90,8 @@ struct ProfileScreen: View {
     var canView = true
     @State private var posts = [BlubPost]()
     @State private var more = false
+    @State private var deleting = false
+    @State private var confirmation = ""
     @State private var edit = false
     @State private var detail = false
     @State private var selected = ""
@@ -96,6 +107,16 @@ struct ProfileScreen: View {
                     Spacer()
                     if !visiting { Button("Edit") { edit = true } }
                 }.padding().chromeCard()
+                if !visiting {
+                    ForEach(model.data?.pending ?? []) { photo in
+                        HStack { Text("Pending review · " + (photo.caption.isEmpty ? (photo.slot ?? photo.kind) : photo.caption))
+                            Spacer(); Button("Withdraw") { Task {
+                                do { try await model.service.write(["action":"cancelPhoto","id":photo.id]); await model.load() }
+                                catch { self.error = error.localizedDescription }
+                            } }
+                        }
+                    }
+                }
                 if !canView { Text("Photos are shared with friends.").foregroundStyle(.secondary) } else {
                     HighlightsView(model: model, owner: me.id, editable: !visiting)
                     Text(visiting ? "Photos" : "Your photos").font(.headline)
@@ -114,7 +135,17 @@ struct ProfileScreen: View {
                 }
             }.padding()
         }.background(ink).navigationTitle("Profile").refreshable { await model.load(); await load() }
-        .toolbar { if !visiting { Menu { Button("Sign out", role: .destructive) { Task { await model.logout() } } } label: { Image(systemName: "ellipsis.circle") } } }
+        .toolbar { if !visiting { Menu { Button("Delete Blub account", role: .destructive) { confirmation = ""; deleting = true }; Button("Sign out", role: .destructive) { Task { await model.logout() } } } label: { Image(systemName: "ellipsis.circle") } } }
+        .alert("Delete your Blub account?", isPresented: $deleting) {
+            TextField("Your handle", text: $confirmation).textInputAutocapitalization(.never)
+            Button("Cancel", role: .cancel) {}
+            Button("Delete permanently", role: .destructive) { Task {
+                do {
+                    try await model.service.write(["action":"deleteAccount","handle":confirmation])
+                    await model.service.signOut(); await model.load()
+                } catch { self.error=error.localizedDescription }
+            } }.disabled(confirmation != me.handle)
+        } message: { Text("Your profile, photos, and activity will be removed. Type your handle to confirm.") }
         .sheet(isPresented: $edit) { NavigationStack { Editor(model: model, mode: .profile(me)) } }
         .sheet(isPresented: $detail) {
             NavigationStack {

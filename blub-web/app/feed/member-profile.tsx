@@ -15,6 +15,7 @@ export function MemberDialog({handle, me, close, act, busy}:{handle:string; me:O
   act:(body:Record<string,string>)=>Promise<boolean>; busy:boolean}) {
   const dialog=useRef<HTMLDialogElement>(null);
   const [member,setMember]=useState<Member|null>(null), [error,setError]=useState(""), [attempt,retry]=useState(0);
+  const [feedback,setFeedback]=useState("");
   useEffect(()=>{
     const el=dialog.current!;
     el.showModal();
@@ -35,6 +36,18 @@ export function MemberDialog({handle, me, close, act, busy}:{handle:string; me:O
     <button className="text-button" onClick={close}>Back</button>
     {error?<p role="alert">{error} <button className="text-button" onClick={()=>retry(n=>n+1)}>Retry</button></p>:!member?<p role="status">Loading profile…</p>:<>
       <div className="profile-card"><Avatar {...member} size="large"/><div><h2>{member.name}</h2><p>@{member.handle}</p>{member.bio&&<p>{member.bio}</p>}</div></div>
+      {me.id!==member.id&&<div className="confirm-actions">
+        <button className="text-button" disabled={busy} onClick={async()=>{
+          const details=window.prompt("Describe the concern, including the post or comment if relevant.");
+          if(details?.trim())setFeedback(await act({action:"report",user:member.id,details})?"Report received.":"Couldn’t send report. Try again.");
+        }}>Report</button>
+        <button className="text-button" disabled={busy} onClick={async()=>{
+          if(window.confirm("Block @"+member.handle+" and remove your connection?")){
+            if(await act({action:"block",user:member.id}))close();
+            else setFeedback("Couldn’t block this member.");
+          }
+        }}>Block</button>
+      </div>}{feedback&&<p role="status">{feedback}</p>}
       {member.can_view?<ProfileGrid member={member} me={me} act={act} busy={busy}/>:<p className="muted">Photos are shared with friends.</p>}
     </>}
   </dialog>;

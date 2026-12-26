@@ -1,3 +1,6 @@
 DerivedData/
 xcuserdata/
 *.xcuserstate
+*.p8
+*.p12
+*.mobileprovision

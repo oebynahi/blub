@@ -43,6 +43,27 @@
       "when": 1795719808715,
       "tag": "0005_profile_highlights",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "6",
+      "when": 1798309592168,
+      "tag": "0006_member_safety",
+      "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "6",
+      "when": 1798309749313,
+      "tag": "0007_photo_review",
+      "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "6",
+      "when": 1798309983915,
+      "tag": "0008_post_reports",
+      "breakpoints": true
     }
   ]
 }

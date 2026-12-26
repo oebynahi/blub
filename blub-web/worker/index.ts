@@ -3,9 +3,11 @@ import { runWithConnectorBinding } from "../lib/connector-context";
 import type { ConnectorBinding } from "../lib/connector-contract.mjs";
 
 import { deliverNotifications } from "./notifications";
+import { cleanRemovedMedia } from "../lib/moderation";
 let lastDelivery = 0;
 const worker = {
   scheduled(_controller:ScheduledController, env:Cloudflare.Env, ctx:ExecutionContext) {
+    ctx.waitUntil(cleanRemovedMedia(env));
     ctx.waitUntil(deliverNotifications(env));
   },
   async fetch(request: Request, env: Cloudflare.Env, ctx: ExecutionContext<{ CONNECTORS?: ConnectorBinding }>) {

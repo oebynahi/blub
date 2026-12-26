@@ -51,6 +51,8 @@ struct PostCard: View {
     @State private var comments = false
     @State private var fullCaption = false
     @State private var confirm = false
+    @State private var report = false
+    @State private var reported = false
     @State private var pulse = 0
     @State private var showHeart = false
     @State private var error: String?
@@ -81,6 +83,9 @@ struct PostCard: View {
                 Button { comments = true } label: { Label(String(post.comment_count), systemImage: "bubble.right") }.accessibilityLabel("Comments")
                 if post.author == model.data?.me?.id {
                     Menu { Button("Delete post", role: .destructive) { confirm = true } } label: { Image(systemName: "ellipsis") }.accessibilityLabel("Post options")
+                } else {
+                    Menu { Button(reported ? "Reported" : "Report post") { report = true }.disabled(reported || busy) }
+                        label: { Image(systemName:"ellipsis") }.accessibilityLabel("Post options")
                 }
             }.font(.subheadline)
             if !post.caption.isEmpty {
@@ -112,6 +117,9 @@ struct PostCard: View {
             }.presentationDetents([.medium, .large])
         }
         .sheet(isPresented: $comments) { NavigationStack { CommentsScreen(post: post, model: model, changed: changed) } }
+        .confirmationDialog("Send this photo and caption to a Blub reviewer?", isPresented: $report, titleVisibility: .visible) {
+            Button("Report post") { mutate("reportPost") }
+        }
         .confirmationDialog("Delete this post and its comments?", isPresented: $confirm, titleVisibility: .visible) {
             Button("Delete post", role: .destructive) { mutate("delete") }
         }
@@ -127,7 +135,7 @@ struct PostCard: View {
         guard !busy else { return }; busy = true; error = nil
         Task {
             defer { busy = false }
-            do { try await model.service.write(["action":action,"id":post.id]); await model.load(); await changed() }
+            do { try await model.service.write(["action":action,"id":post.id]); if action == "reportPost" { reported = true }; await model.load(); await changed() }
             catch { self.error = error.localizedDescription; showHeart = false }
         }
     }

@@ -63,6 +63,9 @@ node --import ./scripts/sites-env.mjs ./node_modules/wrangler/bin/wrangler.js d1
 node --import ./scripts/sites-env.mjs ./node_modules/wrangler/bin/wrangler.js d1 execute DB --local --config dist/server/wrangler.json --persist-to .wrangler/state --file drizzle/0003_profile_pictures.sql
 node --import ./scripts/sites-env.mjs ./node_modules/wrangler/bin/wrangler.js d1 execute DB --local --config dist/server/wrangler.json --persist-to .wrangler/state --file drizzle/0004_activity.sql
 node --import ./scripts/sites-env.mjs ./node_modules/wrangler/bin/wrangler.js d1 execute DB --local --config dist/server/wrangler.json --persist-to .wrangler/state --file drizzle/0005_profile_highlights.sql
+node --import ./scripts/sites-env.mjs ./node_modules/wrangler/bin/wrangler.js d1 execute DB --local --config dist/server/wrangler.json --persist-to .wrangler/state --file drizzle/0006_member_safety.sql
+node --import ./scripts/sites-env.mjs ./node_modules/wrangler/bin/wrangler.js d1 execute DB --local --config dist/server/wrangler.json --persist-to .wrangler/state --file drizzle/0007_photo_review.sql
+node --import ./scripts/sites-env.mjs ./node_modules/wrangler/bin/wrangler.js d1 execute DB --local --config dist/server/wrangler.json --persist-to .wrangler/state --file drizzle/0008_post_reports.sql
 ```
 
 These commands affect only local state. Do not add `--remote`. They execute SQL files directly and do not track which files you have applied; record the last migration you ran and apply only new ones afterward. A “table already exists” error usually means a migration was replayed.
@@ -103,7 +106,7 @@ npm run build
 To test backend behavior, initialize the local database as above, then run the built Worker:
 
 ```sh
-npm start -- --port 8787
+npm start -- --port 8787 --var BLUB_REVIEWER_IDS:blub_local_reviewer
 ```
 
 In a second terminal, from the same `blub-web/` directory:
@@ -192,3 +195,13 @@ Push and email require server-side provider credentials. Configure these as host
 | Occasional email | Verify a sender domain in Resend. Set `RESEND_API_KEY` and `BLUB_EMAIL_FROM` to the provider key and verified From address. | Opt in or out from Activity. The first reminder is eligible seven days after opting in. Reminders require new unread activity and are capped at one per week. Email goes to the address from hosted sign-in. |
 
 The Worker declares a ten-minute cron trigger and also checks pending deliveries after API traffic. Verify the hosting deployment installs the trigger before relying on delivery during idle periods. Push jobs retry transient errors and expire after a day. The email dispatcher uses a per-account delivery lease and provider idempotency key. Lock screens and emails omit comment text and private photos. End-to-end external delivery requires a provisioned iPhone and configured provider accounts.
+
+## Photo review and member safety
+
+Every new post photo, avatar and highlight goes into a private review queue. An authorized reviewer opens `/review` on the website to approve or reject submissions and read member reports. Configure the private Worker environment variable `BLUB_REVIEWER_IDS` with comma-separated **host-authenticated user IDs** for the people responsible for review. Use stable account IDs from the trusted host, not handles. Each reviewer needs a Blub profile. The local test reviewer in the validation command is for loopback only. Without an assigned reviewer, submissions stay pending.
+
+Before rollout, designate a reviewer, verify their access in staging, and give members a monitored support address. Explain that reviewers see submitted photos and captions. Previously published media stays visible. Rejected and withdrawn submissions lose access immediately. The scheduled Worker drains the R2 deletion queue in batches. Monitor the queue in D1 and verify the scheduled trigger runs on the host.
+
+Members can withdraw pending submissions from their own profile, report or block another member from that member’s profile, and unblock from Friends. Blocking removes the friendship and suppresses the member’s activity in shared threads. Unblocking allows a new request. Members can permanently delete their Blub account from their own profile. This applies to Blub data, independently of the ChatGPT account used to sign in.
+
+Reported posts appear with their photo and caption. A reviewer can remove the post and its comments or keep it and dismiss the report. For profile reports, review the details, investigate the referenced content with the reporter, apply any necessary takedown through authorized administration, and mark the report resolved. The queue does not send an alert to a reviewer.

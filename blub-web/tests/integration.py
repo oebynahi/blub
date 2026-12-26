@@ -44,11 +44,24 @@ assert act(users[2], action='profile', name='Duplicate', handle=users[0])[0] == 
 assert act(users[0], action='request', user=users[0])[0] == 400
 assert act(users[1], action='profile', name='Bad', handle='bad handle')[0] == 400
 
+reviewer = 'blub_local_reviewer'
+assert act(reviewer, action='profile', name='Local reviewer', handle=reviewer)[0] == 200
+
+def approve_pending():
+    queue = request(reviewer, path='/api/blub?action=review')[1]['photos']
+    row = next(p for p in queue if p['handle'] == users[0])
+    assert request(users[1],path='/api/blub?action=reviewPhoto&id='+row['id'])[0] == 403
+    assert act(users[1], action='reviewDecision', id=row['id'], decision='approve')[0] == 403
+    assert request(reviewer,path='/api/blub?action=reviewPhoto&id='+row['id'])[0] == 200
+    assert act(reviewer, action='reviewDecision', id=row['id'], decision='approve')[0] == 200
+    assert act(reviewer, action='reviewDecision', id=row['id'], decision='reject')[0] == 404
+
 def upload(caption):
     boundary = 'BlubTestBoundary'
     png = base64.b64decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAusB9Wl2uioAAAAASUVORK5CYII=')
     body = (f'--{boundary}\r\nContent-Disposition: form-data; name="caption"\r\n\r\n{caption}\r\n--{boundary}\r\nContent-Disposition: form-data; name="photo"; filename="test.png"\r\nContent-Type: image/png\r\n\r\n'.encode() + png + f'\r\n--{boundary}--\r\n'.encode())
-    assert request(users[0], body, content_type='multipart/form-data; boundary=' + boundary)[0] == 200
+    assert request(users[0], body, content_type='multipart/form-data; boundary=' + boundary)[1]['pending']
+    approve_pending()
 
 def avatar_upload(image):
     boundary = 'AvatarTest'
@@ -61,11 +74,13 @@ def avatar_upload(image):
 
 avatar_bytes = base64.b64decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAusB9Wl2uioAAAAASUVORK5CYII=')
 assert avatar_upload(b'not an image')[0] == 400
-assert avatar_upload(avatar_bytes)[0] == 200
+assert avatar_upload(avatar_bytes)[1]["pending"]
+approve_pending()
 version = feed(users[0])['me']['avatar']
 avatar_path = '/api/blub?action=avatar&id='+users[0]+'&v='+version
 assert request(users[2], path=avatar_path) == (200, avatar_bytes)
-assert avatar_upload(avatar_bytes)[0] == 200
+assert avatar_upload(avatar_bytes)[1]["pending"]
+approve_pending()
 assert request(users[2], path=avatar_path)[0] == 404
 upload('First moment')
 time.sleep(.01)
@@ -110,7 +125,9 @@ def answer(slot):
     body = (f'--{boundary}\r\nContent-Disposition: form-data; name="action"\r\n\r\nhighlight\r\n'
             f'--{boundary}\r\nContent-Disposition: form-data; name="slot"\r\n\r\n{slot}\r\n'
             f'--{boundary}\r\nContent-Disposition: form-data; name="photo"; filename="photo.png"\r\nContent-Type: image/png\r\n\r\n').encode() + avatar_bytes + f'\r\n--{boundary}--\r\n'.encode()
-    return request(users[0], body, content_type='multipart/form-data; boundary='+boundary)
+    response = request(users[0], body, content_type='multipart/form-data; boundary='+boundary)
+    if response[0] == 200: approve_pending()
+    return response
 assert [row['id'] for row in request(users[0], path=highlights)[1]] == ['risk','proud','self']
 assert answer('unknown')[0] == 400
 assert answer('risk')[0] == 200
@@ -134,6 +151,14 @@ assert request(users[1], path=photo)[0] == 200
 assert not feed(users[2])['posts']
 assert request(users[2], path=photo)[0] == 404
 assert act(users[1], action='delete', id=posts[0]['id'])[0] == 404
+reported_post = posts[0]['id']
+assert act(users[2], action='reportPost', id=reported_post)[0] == 404
+assert request(reviewer,path='/api/blub?action=reportedPhoto&id='+reported_post)[0] == 404
+assert act(users[1], action='reportPost', id=reported_post)[0] == 200
+assert request(reviewer,path='/api/blub?action=reportedPhoto&id='+reported_post)[0] == 200
+assert act(users[1], action='resolvePost', id=reported_post, decision='remove')[0] == 403
+assert act(reviewer, action='resolvePost', id=reported_post, decision='keep')[0] == 200
+assert request(reviewer,path='/api/blub?action=reportedPhoto&id='+reported_post)[0] == 404
 post_id = posts[0]['id']
 thread = '/api/blub?action=comments&id=' + post_id
 def comment(user, body, key):
@@ -196,3 +221,32 @@ assert request(users[0], path=photo)[0] == 404
 assert request(users[0], path=thread)[0] == 404
 print('PASS: likes, comments, pagination, interaction privacy, accounts, validation, reciprocal requests, recipient-only acceptance, chronological posts, private photos, revocation, owner-only deletion.')
 print('Only disposable profiles remain in the LOCAL test database.')
+
+assert avatar_upload(avatar_bytes)[1]['pending']
+pending = feed(users[0])['pending'][0]['id']
+assert feed(users[0])['me']['avatar'] != pending
+assert act(users[0], action='cancelPhoto', id=pending)[0] == 200
+assert request(reviewer,path='/api/blub?action=reviewPhoto&id='+pending)[0] == 404
+assert avatar_upload(avatar_bytes)[1]['pending']
+pending = feed(users[0])['pending'][0]['id']
+assert act(reviewer, action='reviewDecision', id=pending, decision='reject')[0] == 200
+assert feed(users[0])['me']['avatar'] != pending
+assert act(users[1], action='report', user=users[0], details='Review this profile')[0] == 200
+assert request(users[0], path='/api/blub?action=review')[0] == 403
+assert any(r['member']==users[0] for r in request(reviewer,path='/api/blub?action=review')[1]['reports'])
+assert act(users[0], action='block', user=users[1])[0] == 200
+assert request(users[1], path=member)[0] == 404
+assert act(users[1], action='request', user=users[0])[0] == 404
+assert act(users[0], action='unblock', user=users[1])[0] == 200
+assert request(users[1], path=member)[0] == 200
+assert request(users[1], b'x'*40000)[0] == 413
+assert request(users[1], b'{')[0] == 400
+assert request(users[1], b'{}', content_type='text/plain')[0] == 415
+for i in range(30):
+    status = act(users[2],action='request',user=users[1])[0]
+assert act(users[2],action='request',user=users[1])[0] == 429
+assert act(users[0],action='deleteAccount',handle='incorrect')[0] == 400
+assert act(users[0],action='deleteAccount',handle=users[0])[0] == 200
+assert feed(users[0])['me'] is None
+assert request(users[1],path=member)[0] == 404
+print('PASS: moderation roles, publication, rejection, withdrawal, reports, blocks, request limits and account deletion.')

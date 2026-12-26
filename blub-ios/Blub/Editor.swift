@@ -32,6 +32,7 @@ struct Editor: View {
                 if let image, let preview = UIImage(data: image) {
                     Image(uiImage: preview).resizable().scaledToFit().frame(maxHeight: 220)
                 }
+                Text("A Blub reviewer checks new photos before they appear.").font(.footnote).foregroundStyle(.secondary)
                 PhotosPicker(selection: $selection, matching: .images) {
                     Label(isProfile ? "Choose profile picture" : "Choose photo", systemImage: "photo")
                 }
@@ -40,6 +41,7 @@ struct Editor: View {
                 TextField("Name", text: $name).textContentType(.name)
                 TextField("Handle", text: $handle).textInputAutocapitalization(.never).autocorrectionDisabled()
                 TextField("Bio (optional)", text: $bio, axis: .vertical)
+                Text("Other Blub members can find your name, handle, bio, and profile picture.").font(.footnote).foregroundStyle(.secondary)
             } else if slot == nil { TextField("Caption (optional)", text: $caption, axis: .vertical) }
             if let error { Text(error).foregroundStyle(.pink) }
             Button(isProfile ? "Save profile" : slot != nil ? "Save answer" : "Share with friends") { Task { await save() } }
